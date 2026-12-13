@@ -51,6 +51,17 @@ git push
 
 ## B. Production (Docker)
 
+### Cara cepat (1 perintah di Ubuntu)
+Script [deploy.sh](deploy.sh) otomatis install Docker (jika belum ada), clone repo ke `/opt/invoice-generator`, membuat `.env`, membuka port 80/443 (jika UFW aktif), dan menjalankan container:
+```bash
+curl -fsSL https://raw.githubusercontent.com/ipangpangeran/invoice_generator/main/deploy.sh | bash
+```
+Untuk update ke versi terbaru nanti, cukup jalankan perintah yang sama lagi (atau `cd /opt/invoice-generator && bash deploy.sh`).
+
+---
+
+### Cara manual
+
 ### 1. Siapkan server
 - VPS Linux (Ubuntu/Debian), minimal 512 MB RAM sudah cukup.
 - (Untuk HTTPS) Domain/subdomain, misal `invoice.domainmu.com`, dengan **A record** mengarah ke IP server.
