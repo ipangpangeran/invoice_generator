@@ -10,9 +10,9 @@ services:
       PORT: 3000
       DB_PATH: /app/data/invoice.db
     ports:
-      # Hanya bisa diakses dari server itu sendiri (lewat reverse proxy).
-      # Ganti jadi "3000:3000" kalau ingin akses langsung via http://IP:3000
-      - "127.0.0.1:3000:3000"
+      # Port di host (default 4444, bisa diubah lewat APP_PORT di .env).
+      # Ganti jadi "${APP_PORT:-4444}:3000" kalau ingin akses langsung via http://IP:PORT
+      - "127.0.0.1:${APP_PORT:-4444}:3000"
     volumes:
       - ./data:/app/data
 

@@ -105,8 +105,10 @@ EOF
   chmod 600 .env
 fi
 
-# Baca DOMAIN dari .env
+# Baca DOMAIN & APP_PORT dari .env
 APP_DOMAIN="$(grep -E '^DOMAIN=' .env | head -n1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+HOST_PORT="$(grep -E '^APP_PORT=' .env | head -n1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+HOST_PORT="${HOST_PORT:-4444}"
 
 # 5. Buka port 80/443 jika UFW aktif dan pakai Caddy HTTPS
 if [ -n "$APP_DOMAIN" ] && command -v ufw >/dev/null 2>&1; then
@@ -133,7 +135,7 @@ printf ' Deploy selesai!\n'
 if [ -n "$APP_DOMAIN" ]; then
   printf ' URL      : https://%s\n' "$APP_DOMAIN"
 else
-  printf ' URL      : http://127.0.0.1:3000 (arahkan reverse proxy ke port ini)\n'
+  printf ' URL      : http://127.0.0.1:%s (arahkan reverse proxy ke port ini)\n' "$HOST_PORT"
 fi
 if [ -n "${GENERATED_PASS:-}" ]; then
   printf ' Username : %s\n' "${ADMIN_USER:-admin}"
