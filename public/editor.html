@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Buat Invoice · SumoPod</title>
-<link rel="icon" href="/logo.png">
+<title>Buat Invoice · Ipang Invoice Generator</title>
+<link rel="icon" href="/logo-ip.png">
 <link rel="stylesheet" href="/app.css">
 <style>
   .app { display:grid; grid-template-columns:420px 1fr; }
@@ -21,10 +21,16 @@
   .item .grid { display:grid; grid-template-columns:1fr 70px 1fr; gap:6px; margin-top:6px; }
   .item .del { position:absolute; top:4px; right:6px; border:none; background:none; color:#dc2626; cursor:pointer; font-size:16px; }
   .actions { display:flex; gap:8px; flex-wrap:wrap; position:sticky; bottom:0; background:#fff; padding:12px 0 16px; border-top:1px solid var(--line); }
+  .issuer-switch { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px; }
+  .issuer-switch button { display:flex; align-items:center; justify-content:center; gap:8px; padding:10px; border:2px solid var(--line);
+    border-radius:8px; background:#fff; cursor:pointer; font:inherit; font-size:13px; font-weight:600; color:var(--muted); }
+  .issuer-switch button img { height:22px; }
+  .issuer-switch button.active { border-color:#0ea5c6; background:#ecfeff; color:#0f172a; }
+  .issuer-switch button[data-iss="sumopod"].active { border-color:#2563eb; background:#eff6ff; }
 
   /* ===== Invoice (A4) ===== */
   .preview-wrap { padding:30px; display:flex; justify-content:center; overflow:auto; }
-  .page { background:#fff; width:210mm; min-height:297mm; padding:18mm 16mm; box-shadow:0 4px 24px rgba(0,0,0,.08); font-size:13px; }
+  .page { --accent:#2563eb; background:#fff; width:210mm; min-height:297mm; padding:18mm 16mm; box-shadow:0 4px 24px rgba(0,0,0,.08); font-size:13px; }
   .inv-head { display:flex; justify-content:space-between; align-items:flex-start; padding-bottom:18px; border-bottom:2px solid var(--line); }
   .inv-logo img { height:40px; display:block; }
   .inv-title { text-align:right; }
@@ -43,13 +49,13 @@
   .totals { margin:24px 0 0 auto; width:300px; }
   .totals .line { display:flex; justify-content:space-between; padding:6px 0; color:#374151; }
   .totals .grand { border-top:2px solid var(--line); margin-top:6px; padding-top:12px; font-size:17px; font-weight:800; color:var(--dark); }
-  .notes { margin-top:30px; padding:12px 14px; background:#f8fafc; border-left:3px solid var(--blue); white-space:pre-line; color:#374151; }
+  .notes { margin-top:30px; padding:12px 14px; background:#f8fafc; border-left:3px solid var(--accent); white-space:pre-line; color:#374151; }
   .inv-foot { margin-top:40px; padding-top:18px; border-top:1px solid var(--line); text-align:center; color:#374151; line-height:1.9; }
 
   @media print {
     @page { size:A4; margin:0; }
     body { background:#fff; }
-    .editor, #topnav, .toast { display:none !important; }
+    .editor, #topnav, .toast, .app-footer { display:none !important; }
     .app { display:block; }
     .preview-wrap { padding:0; }
     .page { box-shadow:none; width:auto; min-height:auto; }
@@ -70,6 +76,12 @@
     <div class="head">
       <h1 id="modeTitle">Invoice Baru</h1>
       <span class="dirty" id="dirty">● Belum disimpan</span>
+    </div>
+
+    <label style="margin-top:0">Penerbit invoice</label>
+    <div class="issuer-switch" id="issuerSwitch">
+      <button type="button" data-iss="sumopod"><img src="/logo-sumopod.png" alt=""></button>
+      <button type="button" data-iss="ipang"><img src="/logo-ip.png" alt=""> ipangpangeran</button>
     </div>
 
     <fieldset>
@@ -136,7 +148,7 @@
   <main class="preview-wrap">
     <div class="page">
       <div class="inv-head">
-        <div class="inv-logo"><img src="/logo.png" alt="SumoPod"></div>
+        <div class="inv-logo" id="pvLogo"></div>
         <div class="inv-title">
           <h2>Invoice <span id="pvNo"></span></h2>
           <div id="pvDates"></div>
@@ -173,25 +185,22 @@
 
 <script src="/common.js"></script>
 <script>
-renderNav('editor');
+renderNav(new URLSearchParams(location.search).get('id') ? 'editor' : 'editor:' + (new URLSearchParams(location.search).get('issuer') || 'sumopod'));
 
 const today = () => new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD local
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
 
-const DEFAULTS = () => ({
-  invNo: '', status: 'PAID', invDate: today(), dueDate: addDays(today(), 7), tz: 'GMT+7', currency: 'Rp',
-  fromName: 'SumoPod', fromInfo: 'Cloud Infrastructure Platform\nsupport@sumopod.com',
-  toName: 'ipangpangeran', toInfo: 'Ilman Pangeran\nilman.pangeran26@gmail.com\nPermata Bogor Residence, Cilebut\nKabupaten Bogor, Jawa Barat 16710\nIndonesia',
-  items: [{ desc: 'Cloud Server VPS - 2 vCPU / 4 GB RAM / 80 GB SSD', sub: 'Periode: 1 bulan · Region: Jakarta', qty: 1, price: 125000 }],
-  taxLabel: 'PPN', taxRate: 0, discount: 0, payRef: 'N/A',
-  notes: '', footer: 'Thank you for using SumoPod!',
+const DEFAULTS = (issuer = 'sumopod') => ({
+  issuer, invNo: '', status: 'PAID', invDate: today(), dueDate: addDays(today(), 7), tz: 'GMT+7', currency: 'Rp',
+  discount: 0,
+  ...structuredClone(ISSUERS[issuer].defaults),
 });
 
 const $ = (id) => document.getElementById(id);
 const FIELDS = ['invNo','status','invDate','dueDate','tz','currency','fromName','fromInfo','toName','toInfo','taxLabel','taxRate','discount','payRef','notes','footer'];
 const params = new URLSearchParams(location.search);
 let invoiceId = params.get('id') ? Number(params.get('id')) : null;
-let state = DEFAULTS();
+let state = DEFAULTS(ISSUERS[params.get('issuer')] ? params.get('issuer') : 'sumopod');
 let dirty = false;
 
 const fmt = (n) => rupiah(n, state.currency);
@@ -213,6 +222,10 @@ function renderItemsEditor() {
 }
 
 function renderPreview() {
+  const iss = ISSUERS[state.issuer] || ISSUERS.sumopod;
+  $('pvLogo').innerHTML = iss.logoHtml;
+  document.querySelector('.page').style.setProperty('--accent', iss.accent);
+  document.querySelectorAll('#issuerSwitch button').forEach((b) => b.classList.toggle('active', b.dataset.iss === state.issuer));
   $('modeTitle').textContent = invoiceId ? `Edit ${state.invNo}` : 'Invoice Baru';
   $('pvNo').textContent = state.invNo;
   $('pvDates').innerHTML = `Tanggal: ${fmtDate(state.invDate)} (${esc(state.tz)})` + (state.dueDate ? `<br>Jatuh Tempo: ${fmtDate(state.dueDate)}` : '');
@@ -270,10 +283,21 @@ $('items').addEventListener('click', (e) => {
   state.items.splice(+e.target.dataset.del, 1); setDirty(true); renderItemsEditor(); renderPreview();
 });
 $('addItem').onclick = () => { state.items.push({ desc: '', sub: '', qty: 1, price: 0 }); setDirty(true); renderItemsEditor(); renderPreview(); };
+const nextNumber = async (issuer) => (await api('/api/invoices/next-number?issuer=' + issuer)).invoiceNo;
+
+$('issuerSwitch').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button'); if (!btn || btn.dataset.iss === state.issuer) return;
+  if ((dirty || invoiceId) && !confirm('Ganti penerbit? Data From, To, item & catatan akan diganti dengan default penerbit tersebut.')) return;
+  const keep = { invNo: state.invNo, status: state.status, invDate: state.invDate, dueDate: state.dueDate, tz: state.tz, currency: state.currency };
+  state = { ...DEFAULTS(btn.dataset.iss), ...keep };
+  if (!invoiceId) state.invNo = await nextNumber(state.issuer);
+  loadForm(); setDirty(!!invoiceId);
+});
+
 $('saveBtn').onclick = save;
 $('exportPdf').onclick = async () => { if (await save()) window.print(); };
 $('dupBtn').onclick = async () => {
-  const { invoiceNo } = await api('/api/invoices/next-number');
+  const invoiceNo = await nextNumber(state.issuer);
   invoiceId = null; history.replaceState(null, '', '/editor.html');
   state = { ...structuredClone(state), invNo: invoiceNo, invDate: today(), dueDate: addDays(today(), 7) };
   loadForm(); setDirty(true); toast('Diduplikat – klik Simpan untuk menyimpan');
@@ -284,9 +308,9 @@ $('dupBtn').onclick = async () => {
   try {
     if (invoiceId) {
       const r = await api(`/api/invoices/${invoiceId}`);
-      state = { ...DEFAULTS(), ...r.data };
+      state = { ...DEFAULTS(ISSUERS[r.data.issuer] ? r.data.issuer : 'sumopod'), ...r.data };
     } else {
-      state.invNo = (await api('/api/invoices/next-number')).invoiceNo;
+      state.invNo = await nextNumber(state.issuer);
     }
     loadForm();
     if (params.get('print') === '1') setTimeout(() => window.print(), 300);

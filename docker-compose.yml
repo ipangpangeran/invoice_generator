@@ -1,8 +1,8 @@
 services:
   invoice:
     build: .
-    image: sumopod-invoice:latest
-    container_name: sumopod-invoice
+    image: ipang-invoice:latest
+    container_name: ipang-invoice
     restart: unless-stopped
     env_file: .env
     environment:
@@ -19,7 +19,7 @@ services:
   # HTTPS otomatis (Let's Encrypt). Aktifkan dengan: docker compose --profile https up -d
   caddy:
     image: caddy:2-alpine
-    container_name: sumopod-invoice-caddy
+    container_name: ipang-invoice-caddy
     profiles: ["https"]
     restart: unless-stopped
     depends_on: [invoice]

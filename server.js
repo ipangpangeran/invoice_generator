@@ -109,7 +109,7 @@ app.post('/api/logout', (req, res) => {
   res.json({ ok: true });
 });
 
-const PUBLIC_FILES = new Set(['/login.html', '/logo.png', '/favicon.ico']);
+const PUBLIC_FILES = new Set(['/login.html', '/logo-ip.png', '/favicon.ico']);
 app.get([...PUBLIC_FILES], (req, res, next) => {
   if (req.path === '/login.html' && loadUser(req)) return res.redirect('/');
   next();
@@ -147,22 +147,26 @@ function computeTotal(d) {
   return sub + tax - (Number(d.discount) || 0);
 }
 
+// Invoice issuers (penerbit) & their number prefix
+const ISSUERS = { sumopod: 'INV', ipang: 'IPG' };
+
 function validate(d) {
   if (!d || typeof d !== 'object') return 'Data invoice tidak valid.';
+  if (!ISSUERS[d.issuer]) return 'Penerbit invoice tidak valid.';
   if (!String(d.invNo || '').trim()) return 'Nomor invoice wajib diisi.';
   if (!Array.isArray(d.items)) return 'Item tidak valid.';
   return null;
 }
 
 const rowFrom = (d) => [
-  String(d.invNo).trim(), d.invDate || null, d.dueDate || null, d.status || null,
+  d.issuer, String(d.invNo).trim(), d.invDate || null, d.dueDate || null, d.status || null,
   d.toName || null, computeTotal(d), JSON.stringify(d),
 ];
 
 app.get('/api/invoices/next-number', (req, res) => {
   const now = new Date();
   const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const prefix = `INV-${ym}-`;
+  const prefix = `${ISSUERS[req.query.issuer] || 'INV'}-${ym}-`;
   const last = db.prepare(`SELECT invoice_no FROM invoices WHERE invoice_no LIKE ? ORDER BY invoice_no DESC LIMIT 1`)
     .get(prefix + '%');
   const n = last ? (parseInt(last.invoice_no.slice(prefix.length), 10) || 0) + 1 : 1;
@@ -170,15 +174,16 @@ app.get('/api/invoices/next-number', (req, res) => {
 });
 
 app.get('/api/invoices', (req, res) => {
-  const { q, status, from, to } = req.query;
+  const { q, status, from, to, issuer } = req.query;
   const where = [], params = [];
+  if (issuer) { where.push('issuer = ?'); params.push(issuer); }
   if (q) { where.push('(invoice_no LIKE ? OR to_name LIKE ? OR data LIKE ?)'); params.push(`%${q}%`, `%${q}%`, `%${q}%`); }
   if (status) { where.push('status = ?'); params.push(status); }
   if (from) { where.push('invoice_date >= ?'); params.push(from); }
   if (to) { where.push('invoice_date <= ?'); params.push(to); }
   const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
   const rows = db.prepare(`
-    SELECT id, invoice_no, invoice_date, due_date, status, to_name, total, created_at, updated_at
+    SELECT id, issuer, invoice_no, invoice_date, due_date, status, to_name, total, created_at, updated_at
     FROM invoices ${w} ORDER BY invoice_date DESC, id DESC`).all(...params);
   const summary = db.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(total),0) AS total FROM invoices ${w}`).get(...params);
   res.json({ rows, summary });
@@ -187,7 +192,7 @@ app.get('/api/invoices', (req, res) => {
 app.get('/api/invoices/:id', (req, res) => {
   const row = db.prepare('SELECT * FROM invoices WHERE id = ?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Invoice tidak ditemukan.' });
-  res.json({ id: row.id, data: JSON.parse(row.data), created_at: row.created_at, updated_at: row.updated_at });
+  res.json({ id: row.id, data: { issuer: row.issuer, ...JSON.parse(row.data) }, created_at: row.created_at, updated_at: row.updated_at });
 });
 
 function handleUnique(e, res) {
@@ -199,8 +204,8 @@ app.post('/api/invoices', (req, res) => {
   const d = req.body;
   const err = validate(d); if (err) return res.status(400).json({ error: err });
   try {
-    const r = db.prepare(`INSERT INTO invoices (invoice_no, invoice_date, due_date, status, to_name, total, data, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(...rowFrom(d), req.user.id);
+    const r = db.prepare(`INSERT INTO invoices (issuer, invoice_no, invoice_date, due_date, status, to_name, total, data, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(...rowFrom(d), req.user.id);
     res.status(201).json({ id: Number(r.lastInsertRowid) });
   } catch (e) { handleUnique(e, res); }
 });
@@ -209,7 +214,7 @@ app.put('/api/invoices/:id', (req, res) => {
   const d = req.body;
   const err = validate(d); if (err) return res.status(400).json({ error: err });
   try {
-    const r = db.prepare(`UPDATE invoices SET invoice_no=?, invoice_date=?, due_date=?, status=?, to_name=?, total=?, data=?,
+    const r = db.prepare(`UPDATE invoices SET issuer=?, invoice_no=?, invoice_date=?, due_date=?, status=?, to_name=?, total=?, data=?,
       updated_at=CURRENT_TIMESTAMP WHERE id=?`).run(...rowFrom(d), req.params.id);
     if (!r.changes) return res.status(404).json({ error: 'Invoice tidak ditemukan.' });
     res.json({ id: Number(req.params.id) });
@@ -228,4 +233,4 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Server error' });
 });
 
-app.listen(PORT, () => console.log(`SumoPod Invoice running on http://localhost:${PORT}`));
+app.listen(PORT, () => console.log(`Ipang Invoice Generator running on http://localhost:${PORT}`));

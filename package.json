@@ -1,9 +1,9 @@
 {
-  "name": "sumopod-invoice",
+  "name": "ipang-invoice-generator",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Lightweight SumoPod invoice generator with login & SQLite history",
+  "description": "Ipang Invoice Generator - lightweight invoice generator with login & SQLite history",
   "main": "server.js",
   "engines": { "node": ">=22.13" },
   "scripts": {

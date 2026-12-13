@@ -3,37 +3,41 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Login · SumoPod Invoice</title>
-<link rel="icon" href="/logo.png">
+<title>Login · Ipang Invoice Generator</title>
+<link rel="icon" href="/logo-ip.png">
 <style>
   * { box-sizing:border-box; }
   body { margin:0; min-height:100vh; display:grid; place-items:center; font-family:"Segoe UI",Roboto,Arial,sans-serif;
          background:linear-gradient(135deg,#eff6ff 0%,#f8fafc 50%,#e0e7ff 100%); color:#111827; padding:20px; }
   .card { width:100%; max-width:380px; background:#fff; border-radius:14px; padding:34px 30px; box-shadow:0 10px 40px rgba(37,99,235,.12); }
-  .logo { display:block; margin:0 auto 6px; height:40px; }
-  .sub { text-align:center; color:#6b7280; font-size:13px; margin:0 0 26px; }
+  .logo { display:block; margin:0 auto 10px; height:72px; }
+  .app-name { text-align:center; font-size:20px; font-weight:800; margin:0; letter-spacing:-.3px; }
+  .app-name span { color:#0ea5c6; }
+  .sub { text-align:center; color:#6b7280; font-size:13px; margin:4px 0 24px; }
   label { display:block; font-size:13px; color:#374151; margin:14px 0 5px; font-weight:600; }
   input { width:100%; padding:11px 12px; border:1px solid #d1d5db; border-radius:8px; font:inherit; font-size:14px; }
   input:focus { outline:3px solid #bfdbfe; border-color:#2563eb; }
-  button { width:100%; margin-top:22px; padding:12px; border:none; border-radius:8px; background:#2563eb; color:#fff;
+  button { width:100%; margin-top:22px; padding:12px; border:none; border-radius:8px; background:#0f172a; color:#fff;
            font-weight:700; font-size:14px; cursor:pointer; }
-  button:hover { background:#1d4ed8; }
+  button:hover { background:#0e7490; }
   button:disabled { opacity:.6; cursor:wait; }
   .err { margin-top:14px; padding:10px 12px; border-radius:8px; background:#fee2e2; color:#b91c1c; font-size:13px; display:none; }
   .foot { text-align:center; margin-top:20px; font-size:12px; color:#9ca3af; }
+  .foot a { color:#0ea5c6; text-decoration:none; font-weight:600; }
 </style>
 </head>
 <body>
   <form class="card" id="form">
-    <img src="/logo.png" alt="SumoPod" class="logo">
-    <p class="sub">Invoice Generator</p>
+    <img src="/logo-ip.png" alt="ipangpangeran" class="logo">
+    <h1 class="app-name">Ipang <span>Invoice</span> Generator</h1>
+    <p class="sub">Silakan login untuk melanjutkan</p>
     <label for="username">Username</label>
     <input id="username" autocomplete="username" required autofocus>
     <label for="password">Password</label>
     <input id="password" type="password" autocomplete="current-password" required>
     <button id="btn">Masuk</button>
     <div class="err" id="err"></div>
-    <div class="foot">© SumoPod Invoice</div>
+    <div class="foot">© <script>document.write(new Date().getFullYear())</script> <a href="https://ipangpangeran.com" target="_blank" rel="noopener">ipangpangeran.com</a></div>
   </form>
 <script>
   const form = document.getElementById('form'), err = document.getElementById('err'), btn = document.getElementById('btn');

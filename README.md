@@ -1,6 +1,6 @@
-# SumoPod Invoice Generator
+# Ipang Invoice Generator
 
-Aplikasi web ringan untuk membuat invoice pembelian cloud server SumoPod, export ke PDF, dengan login & riwayat invoice.
+Aplikasi web ringan untuk membuat invoice (penerbit: **SumoPod** & **ipangpangeran.com**), export ke PDF, dengan login & riwayat invoice. © [ipangpangeran.com](https://ipangpangeran.com)
 
 **Stack:** Node.js (≥ 22.13) + Express + SQLite bawaan Node (`node:sqlite`). Satu-satunya dependency adalah `express` — tanpa build step & tanpa native module.
 
@@ -18,7 +18,7 @@ Aplikasi web ringan untuk membuat invoice pembelian cloud server SumoPod, export
 - Buat / edit / duplikat / hapus invoice, semua tersimpan di SQLite (`data/invoice.db`).
 - Riwayat: pencarian, filter status & tanggal, ringkasan jumlah dan total nilai.
 - Export PDF lewat dialog print browser → **Save as PDF** (nama file otomatis = nomor invoice).
-- Nomor invoice otomatis: `INV-YYYYMM-0001`.
+- Nomor invoice otomatis per penerbit: SumoPod `INV-YYYYMM-0001`, ipangpangeran `IPG-YYYYMM-0001`.
 
 ## Struktur
 ```

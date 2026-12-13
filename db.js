@@ -42,6 +42,12 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_invoices_date ON invoices(invoice_date);
 `);
 
+// ---------- Migrations ----------
+const cols = db.prepare('PRAGMA table_info(invoices)').all().map((c) => c.name);
+if (!cols.includes('issuer')) {
+  db.exec(`ALTER TABLE invoices ADD COLUMN issuer TEXT NOT NULL DEFAULT 'sumopod'`);
+}
+
 // ---------- Password hashing (scrypt, built-in) ----------
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16);

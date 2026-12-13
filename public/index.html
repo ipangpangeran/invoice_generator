@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Riwayat Invoice · SumoPod</title>
-<link rel="icon" href="/logo.png">
+<title>Riwayat Invoice · Ipang Invoice Generator</title>
+<link rel="icon" href="/logo-ip.png">
 <link rel="stylesheet" href="/app.css">
 <style>
   .wrap { max-width:1100px; margin:0 auto; padding:24px 20px; }
@@ -15,7 +15,7 @@
   .card .k { font-size:12px; color:var(--muted); }
   .card .v { font-size:22px; font-weight:800; margin-top:4px; }
   .filters { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px 16px; display:grid;
-             grid-template-columns:2fr 1fr 1fr 1fr auto; gap:10px; align-items:end; margin-bottom:16px; }
+             grid-template-columns:2fr 1fr 1fr 1fr 1fr auto; gap:10px; align-items:end; margin-bottom:16px; }
   .filters label { margin-top:0; }
   .tbl { background:#fff; border:1px solid var(--line); border-radius:10px; overflow:auto; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
@@ -34,7 +34,10 @@
 <div class="wrap">
   <div class="title">
     <h1>Riwayat Invoice</h1>
-    <a href="/editor.html" class="btn btn-primary">+ Buat Invoice</a>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a href="/editor.html?issuer=sumopod" class="btn btn-primary">+ Invoice SumoPod</a>
+      <a href="/editor.html?issuer=ipang" class="btn btn-primary" style="background:#0f172a">+ Invoice ipangpangeran</a>
+    </div>
   </div>
 
   <div class="cards">
@@ -44,6 +47,9 @@
 
   <form class="filters" id="filters">
     <div><label>Cari (no. invoice, nama, item)</label><input id="q" placeholder="Ketik untuk mencari..."></div>
+    <div><label>Penerbit</label>
+      <select id="issuer"><option value="">Semua</option><option value="sumopod">SumoPod</option><option value="ipang">ipangpangeran</option></select>
+    </div>
     <div><label>Status</label>
       <select id="status"><option value="">Semua</option><option>PAID</option><option>UNPAID</option><option>PENDING</option></select>
     </div>
@@ -54,8 +60,8 @@
 
   <div class="tbl">
     <table>
-      <thead><tr><th>No. Invoice</th><th>Tanggal</th><th>Kepada</th><th>Status</th><th class="r">Total</th><th class="r">Aksi</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="6" class="empty">Memuat...</td></tr></tbody>
+      <thead><tr><th>No. Invoice</th><th>Penerbit</th><th>Tanggal</th><th>Kepada</th><th>Status</th><th class="r">Total</th><th class="r">Aksi</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7" class="empty">Memuat...</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -67,7 +73,7 @@ const $ = (id) => document.getElementById(id);
 
 async function load() {
   const p = new URLSearchParams();
-  ['q', 'status', 'from', 'to'].forEach((k) => $(k).value && p.set(k, $(k).value));
+  ['q', 'issuer', 'status', 'from', 'to'].forEach((k) => $(k).value && p.set(k, $(k).value));
   try {
     const { rows, summary } = await api('/api/invoices?' + p);
     $('sCount').textContent = summary.count;
@@ -75,6 +81,7 @@ async function load() {
     $('rows').innerHTML = rows.length ? rows.map((r) => `
       <tr>
         <td><a href="/editor.html?id=${r.id}"><b>${esc(r.invoice_no)}</b></a></td>
+        <td><span class="issuer-badge iss-${esc(r.issuer)}">${esc((ISSUERS[r.issuer] || {}).label || r.issuer)}</span></td>
         <td>${fmtDate(r.invoice_date)}</td>
         <td>${esc(r.to_name)}</td>
         <td><span class="status-badge st-${esc(String(r.status).toLowerCase())}">${esc(r.status)}</span></td>
@@ -84,7 +91,7 @@ async function load() {
           <a class="btn btn-ghost btn-sm" href="/editor.html?id=${r.id}&print=1" target="_blank">PDF</a>
           <button class="btn btn-danger btn-sm" data-del="${r.id}" data-no="${esc(r.invoice_no)}">Hapus</button>
         </div></td>
-      </tr>`).join('') : `<tr><td colspan="6" class="empty">Belum ada invoice.</td></tr>`;
+      </tr>`).join('') : `<tr><td colspan="7" class="empty">Belum ada invoice.</td></tr>`;
   } catch (e) { toast(e.message, true); }
 }
 
