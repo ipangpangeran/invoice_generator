@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Buat Invoice · SumoPod</title>
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/app.css">
+<style>
+  .app { display:grid; grid-template-columns:420px 1fr; }
+  .editor { background:#fff; border-right:1px solid var(--line); padding:18px 20px 0; overflow-y:auto; height:calc(100vh - 58px); position:sticky; top:58px; }
+  .editor .head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .editor .head h1 { font-size:16px; margin:0; }
+  .dirty { font-size:11px; color:#b45309; display:none; }
+  .dirty.show { display:inline; }
+  fieldset { border:1px solid var(--line); border-radius:8px; padding:12px; margin:0 0 14px; }
+  legend { font-size:12px; font-weight:700; text-transform:uppercase; color:var(--muted); padding:0 6px; }
+  textarea { resize:vertical; min-height:54px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .item { border:1px dashed #cbd5e1; border-radius:6px; padding:8px; margin-bottom:8px; position:relative; background:#f8fafc; }
+  .item .grid { display:grid; grid-template-columns:1fr 70px 1fr; gap:6px; margin-top:6px; }
+  .item .del { position:absolute; top:4px; right:6px; border:none; background:none; color:#dc2626; cursor:pointer; font-size:16px; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; position:sticky; bottom:0; background:#fff; padding:12px 0 16px; border-top:1px solid var(--line); }
+
+  /* ===== Invoice (A4) ===== */
+  .preview-wrap { padding:30px; display:flex; justify-content:center; overflow:auto; }
+  .page { background:#fff; width:210mm; min-height:297mm; padding:18mm 16mm; box-shadow:0 4px 24px rgba(0,0,0,.08); font-size:13px; }
+  .inv-head { display:flex; justify-content:space-between; align-items:flex-start; padding-bottom:18px; border-bottom:2px solid var(--line); }
+  .inv-logo img { height:40px; display:block; }
+  .inv-title { text-align:right; }
+  .inv-title h2 { margin:0 0 6px; font-size:20px; }
+  .inv-title div { color:var(--muted); line-height:1.6; }
+  .parties { display:grid; grid-template-columns:1fr 1fr; gap:24px; margin:28px 0; }
+  .parties h4 { margin:0 0 8px; font-size:13px; }
+  .parties .name { font-weight:700; margin-bottom:4px; }
+  .parties .info { white-space:pre-line; color:#374151; line-height:1.6; }
+  table.items { width:100%; border-collapse:collapse; }
+  table.items th { text-align:left; padding:10px 8px; border-bottom:2px solid var(--line); background:#f8fafc; font-size:12px; }
+  table.items td { padding:11px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  table.items .r { text-align:right; white-space:nowrap; }
+  table.items .c { text-align:center; }
+  .desc-sub { color:var(--muted); font-size:11.5px; margin-top:2px; white-space:pre-line; }
+  .totals { margin:24px 0 0 auto; width:300px; }
+  .totals .line { display:flex; justify-content:space-between; padding:6px 0; color:#374151; }
+  .totals .grand { border-top:2px solid var(--line); margin-top:6px; padding-top:12px; font-size:17px; font-weight:800; color:var(--dark); }
+  .notes { margin-top:30px; padding:12px 14px; background:#f8fafc; border-left:3px solid var(--blue); white-space:pre-line; color:#374151; }
+  .inv-foot { margin-top:40px; padding-top:18px; border-top:1px solid var(--line); text-align:center; color:#374151; line-height:1.9; }
+
+  @media print {
+    @page { size:A4; margin:0; }
+    body { background:#fff; }
+    .editor, #topnav, .toast { display:none !important; }
+    .app { display:block; }
+    .preview-wrap { padding:0; }
+    .page { box-shadow:none; width:auto; min-height:auto; }
+    * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  }
+  @media (max-width:1000px) {
+    .app { grid-template-columns:1fr; }
+    .editor { height:auto; position:static; }
+    .preview-wrap { padding:10px; }
+    .page { width:100%; min-height:auto; padding:20px; }
+  }
+</style>
+</head>
+<body>
+<header id="topnav"></header>
+<div class="app">
+  <aside class="editor">
+    <div class="head">
+      <h1 id="modeTitle">Invoice Baru</h1>
+      <span class="dirty" id="dirty">● Belum disimpan</span>
+    </div>
+
+    <fieldset>
+      <legend>Invoice</legend>
+      <div class="row">
+        <div><label>No. Invoice</label><input id="invNo"></div>
+        <div><label>Status</label>
+          <select id="status"><option>PAID</option><option>UNPAID</option><option>PENDING</option></select>
+        </div>
+      </div>
+      <div class="row">
+        <div><label>Tanggal Invoice</label><input type="date" id="invDate"></div>
+        <div><label>Jatuh Tempo</label><input type="date" id="dueDate"></div>
+      </div>
+      <div class="row">
+        <div><label>Zona Waktu</label><input id="tz"></div>
+        <div><label>Mata Uang</label><input id="currency"></div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>From</legend>
+      <label>Nama</label><input id="fromName">
+      <label>Detail (alamat / email)</label><textarea id="fromInfo"></textarea>
+    </fieldset>
+
+    <fieldset>
+      <legend>To</legend>
+      <label>Nama</label><input id="toName">
+      <label>Detail (alamat / email)</label><textarea id="toInfo" rows="4"></textarea>
+    </fieldset>
+
+    <fieldset>
+      <legend>Item</legend>
+      <div id="items"></div>
+      <button class="btn btn-ghost" id="addItem" type="button">+ Tambah Item</button>
+    </fieldset>
+
+    <fieldset>
+      <legend>Pajak & Potongan</legend>
+      <div class="row">
+        <div><label>Label Pajak</label><input id="taxLabel"></div>
+        <div><label>Pajak (%)</label><input type="number" step="0.01" id="taxRate"></div>
+      </div>
+      <div class="row">
+        <div><label>Diskon / Kredit (nominal)</label><input type="number" id="discount"></div>
+        <div><label>Payment Reference</label><input id="payRef"></div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Catatan & Footer</legend>
+      <label>Catatan (opsional)</label><textarea id="notes"></textarea>
+      <label>Footer</label><input id="footer">
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="saveBtn" type="button">💾 Simpan</button>
+      <button class="btn btn-ghost" id="exportPdf" type="button">⬇ Simpan & PDF</button>
+      <button class="btn btn-light" id="dupBtn" type="button">Duplikat</button>
+    </div>
+  </aside>
+
+  <main class="preview-wrap">
+    <div class="page">
+      <div class="inv-head">
+        <div class="inv-logo"><img src="/logo.png" alt="SumoPod"></div>
+        <div class="inv-title">
+          <h2>Invoice <span id="pvNo"></span></h2>
+          <div id="pvDates"></div>
+          <div style="margin-top:6px"><span class="status-badge" id="pvStatus"></span></div>
+        </div>
+      </div>
+
+      <div class="parties">
+        <div><h4>From:</h4><div class="name" id="pvFromName"></div><div class="info" id="pvFromInfo"></div></div>
+        <div><h4>To:</h4><div class="name" id="pvToName"></div><div class="info" id="pvToInfo"></div></div>
+      </div>
+
+      <table class="items">
+        <thead><tr><th style="width:46%">Description</th><th class="r">Unit Cost</th><th class="c">Qty</th><th class="r">Amount</th></tr></thead>
+        <tbody id="pvItems"></tbody>
+      </table>
+
+      <div class="totals">
+        <div class="line"><span>Subtotal:</span><span id="pvSub"></span></div>
+        <div class="line"><span id="pvTaxLabel"></span><span id="pvTax"></span></div>
+        <div class="line" id="pvDiscLine"><span>Credit / Diskon:</span><span id="pvDisc"></span></div>
+        <div class="line grand"><span>Total:</span><span id="pvTotal"></span></div>
+      </div>
+
+      <div class="notes" id="pvNotes"></div>
+
+      <div class="inv-foot">
+        <div id="pvFooter"></div>
+        <div>Payment Reference: <span id="pvRef"></span></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/common.js"></script>
+<script>
+renderNav('editor');
+
+const today = () => new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD local
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+
+const DEFAULTS = () => ({
+  invNo: '', status: 'PAID', invDate: today(), dueDate: addDays(today(), 7), tz: 'GMT+7', currency: 'Rp',
+  fromName: 'SumoPod', fromInfo: 'Cloud Infrastructure Platform\nsupport@sumopod.com',
+  toName: 'ipangpangeran', toInfo: 'Ilman Pangeran\nilman.pangeran26@gmail.com\nPermata Bogor Residence, Cilebut\nKabupaten Bogor, Jawa Barat 16710\nIndonesia',
+  items: [{ desc: 'Cloud Server VPS - 2 vCPU / 4 GB RAM / 80 GB SSD', sub: 'Periode: 1 bulan · Region: Jakarta', qty: 1, price: 125000 }],
+  taxLabel: 'PPN', taxRate: 0, discount: 0, payRef: 'N/A',
+  notes: '', footer: 'Thank you for using SumoPod!',
+});
+
+const $ = (id) => document.getElementById(id);
+const FIELDS = ['invNo','status','invDate','dueDate','tz','currency','fromName','fromInfo','toName','toInfo','taxLabel','taxRate','discount','payRef','notes','footer'];
+const params = new URLSearchParams(location.search);
+let invoiceId = params.get('id') ? Number(params.get('id')) : null;
+let state = DEFAULTS();
+let dirty = false;
+
+const fmt = (n) => rupiah(n, state.currency);
+const setDirty = (v) => { dirty = v; $('dirty').classList.toggle('show', v); };
+window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+function renderItemsEditor() {
+  $('items').innerHTML = state.items.map((it, i) => `
+    <div class="item">
+      <button class="del" data-del="${i}" title="Hapus" type="button">✕</button>
+      <label>Deskripsi</label><input data-i="${i}" data-k="desc" value="${esc(it.desc)}">
+      <label>Keterangan (opsional)</label><input data-i="${i}" data-k="sub" value="${esc(it.sub)}">
+      <div class="grid">
+        <div><label>Harga Satuan</label><input type="number" data-i="${i}" data-k="price" value="${it.price}"></div>
+        <div><label>Qty</label><input type="number" step="any" data-i="${i}" data-k="qty" value="${it.qty}"></div>
+        <div><label>Jumlah</label><input disabled id="amt${i}"></div>
+      </div>
+    </div>`).join('');
+}
+
+function renderPreview() {
+  $('modeTitle').textContent = invoiceId ? `Edit ${state.invNo}` : 'Invoice Baru';
+  $('pvNo').textContent = state.invNo;
+  $('pvDates').innerHTML = `Tanggal: ${fmtDate(state.invDate)} (${esc(state.tz)})` + (state.dueDate ? `<br>Jatuh Tempo: ${fmtDate(state.dueDate)}` : '');
+  const st = $('pvStatus'); st.textContent = state.status; st.className = 'status-badge st-' + String(state.status).toLowerCase();
+  $('pvFromName').textContent = state.fromName; $('pvFromInfo').textContent = state.fromInfo;
+  $('pvToName').textContent = state.toName; $('pvToInfo').textContent = state.toInfo;
+
+  let sub = 0;
+  $('pvItems').innerHTML = state.items.map((it) => {
+    const amt = (+it.qty || 0) * (+it.price || 0); sub += amt;
+    return `<tr><td>${esc(it.desc)}${it.sub ? `<div class="desc-sub">${esc(it.sub)}</div>` : ''}</td>
+      <td class="r">${fmt(it.price)}</td><td class="c">${esc(it.qty)}</td><td class="r">${fmt(amt)}</td></tr>`;
+  }).join('') || `<tr><td colspan="4" style="text-align:center;color:#9ca3af">Belum ada item</td></tr>`;
+
+  const tax = Math.round(sub * (+state.taxRate || 0) / 100);
+  const disc = +state.discount || 0;
+  $('pvSub').textContent = fmt(sub);
+  $('pvTaxLabel').textContent = `${state.taxLabel || 'Tax'} (${+state.taxRate || 0}%):`;
+  $('pvTax').textContent = fmt(tax);
+  $('pvDiscLine').style.display = disc ? 'flex' : 'none';
+  $('pvDisc').textContent = '- ' + fmt(disc);
+  $('pvTotal').textContent = fmt(sub + tax - disc);
+  $('pvNotes').style.display = String(state.notes || '').trim() ? 'block' : 'none';
+  $('pvNotes').textContent = state.notes;
+  $('pvFooter').textContent = state.footer;
+  $('pvRef').textContent = state.payRef || 'N/A';
+  state.items.forEach((it, i) => { const a = $('amt' + i); if (a) a.value = fmt(it.qty * it.price); });
+  document.title = `Invoice ${state.invNo}`; // default PDF filename
+}
+
+function loadForm() { FIELDS.forEach((f) => ($(f).value = state[f] ?? '')); renderItemsEditor(); renderPreview(); }
+
+async function save() {
+  try {
+    if (invoiceId) await api(`/api/invoices/${invoiceId}`, { method: 'PUT', body: state });
+    else {
+      const r = await api('/api/invoices', { method: 'POST', body: state });
+      invoiceId = r.id;
+      history.replaceState(null, '', `/editor.html?id=${invoiceId}`);
+    }
+    setDirty(false); renderPreview(); toast('Invoice tersimpan');
+    return true;
+  } catch (e) { toast(e.message, true); return false; }
+}
+
+// Events
+FIELDS.forEach((f) => $(f).addEventListener('input', (e) => { state[f] = e.target.value; setDirty(true); renderPreview(); }));
+$('items').addEventListener('input', (e) => {
+  const { i, k } = e.target.dataset; if (i === undefined) return;
+  state.items[i][k] = (k === 'qty' || k === 'price') ? parseFloat(e.target.value) || 0 : e.target.value;
+  setDirty(true); renderPreview();
+});
+$('items').addEventListener('click', (e) => {
+  if (e.target.dataset.del === undefined) return;
+  state.items.splice(+e.target.dataset.del, 1); setDirty(true); renderItemsEditor(); renderPreview();
+});
+$('addItem').onclick = () => { state.items.push({ desc: '', sub: '', qty: 1, price: 0 }); setDirty(true); renderItemsEditor(); renderPreview(); };
+$('saveBtn').onclick = save;
+$('exportPdf').onclick = async () => { if (await save()) window.print(); };
+$('dupBtn').onclick = async () => {
+  const { invoiceNo } = await api('/api/invoices/next-number');
+  invoiceId = null; history.replaceState(null, '', '/editor.html');
+  state = { ...structuredClone(state), invNo: invoiceNo, invDate: today(), dueDate: addDays(today(), 7) };
+  loadForm(); setDirty(true); toast('Diduplikat – klik Simpan untuk menyimpan');
+};
+
+// Init
+(async () => {
+  try {
+    if (invoiceId) {
+      const r = await api(`/api/invoices/${invoiceId}`);
+      state = { ...DEFAULTS(), ...r.data };
+    } else {
+      state.invNo = (await api('/api/invoices/next-number')).invoiceNo;
+    }
+    loadForm();
+    if (params.get('print') === '1') setTimeout(() => window.print(), 300);
+  } catch (e) { toast(e.message, true); loadForm(); }
+})();
+</script>
+</body>
+</html>

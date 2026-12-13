@@ -1,0 +1,38 @@
+services:
+  invoice:
+    build: .
+    image: sumopod-invoice:latest
+    container_name: sumopod-invoice
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DB_PATH: /app/data/invoice.db
+    ports:
+      # Hanya bisa diakses dari server itu sendiri (lewat reverse proxy).
+      # Ganti jadi "3000:3000" kalau ingin akses langsung via http://IP:3000
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./data:/app/data
+
+  # HTTPS otomatis (Let's Encrypt). Aktifkan dengan: docker compose --profile https up -d
+  caddy:
+    image: caddy:2-alpine
+    container_name: sumopod-invoice-caddy
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on: [invoice]
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN di file .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

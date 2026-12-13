@@ -1,0 +1,17 @@
+{
+  "name": "sumopod-invoice",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lightweight SumoPod invoice generator with login & SQLite history",
+  "main": "server.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server.js",
+    "dev": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --watch server.js",
+    "user": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/user.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
