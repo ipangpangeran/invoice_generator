@@ -24,7 +24,7 @@ services:
     restart: unless-stopped
     depends_on: [invoice]
     environment:
-      DOMAIN: ${DOMAIN:?Set DOMAIN di file .env}
+      DOMAIN: ${DOMAIN:-localhost}
     ports:
       - "80:80"
       - "443:443"
