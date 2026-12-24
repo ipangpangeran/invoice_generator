@@ -1,13 +1,21 @@
 // Shared helpers: API, nav, toast, change-password dialog
 async function api(url, opts = {}) {
   const res = await fetch(url, {
+    cache: 'no-store',
     ...opts,
     headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
     body: opts.body && typeof opts.body !== 'string' ? JSON.stringify(opts.body) : opts.body,
   });
   if (res.status === 401) { location.href = '/login.html'; throw new Error('Unauthorized'); }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+  const ct = res.headers.get('content-type') || '';
+  const data = ct.includes('application/json') ? await res.json().catch(() => null) : null;
+  if (!res.ok) {
+    const err = new Error((data && data.error) || `Error ${res.status}`);
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  if (data === null) throw new Error(`Respon server tidak valid (HTTP ${res.status})`);
   return data;
 }
 
@@ -15,7 +23,7 @@ function toast(msg, isError = false) {
   let t = document.querySelector('.toast');
   if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
   t.textContent = msg; t.classList.toggle('error', isError); t.classList.add('show');
-  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2500);
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), isError ? 5000 : 2500);
 }
 
 const rupiah = (n, cur = 'Rp') => (cur ? cur + ' ' : '') +

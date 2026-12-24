@@ -11,8 +11,20 @@
   .editor { background:#fff; border-right:1px solid var(--line); padding:18px 20px 0; overflow-y:auto; height:calc(100vh - 58px); position:sticky; top:58px; }
   .editor .head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
   .editor .head h1 { font-size:16px; margin:0; }
-  .dirty { font-size:11px; color:#b45309; display:none; }
+  .dirty { font-size:11px; color:#b45309; display:none; font-weight:600; }
   .dirty.show { display:inline; }
+  .dirty.saved { color:#047857; }
+  .dirty.error { color:#b91c1c; }
+  .draft-bar { display:none; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; padding:8px 10px;
+    border-radius:8px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; font-size:12px; }
+  .draft-bar.show { display:flex; }
+  .draft-bar button { border:none; background:none; color:#b45309; font-weight:700; cursor:pointer; text-decoration:underline; font:inherit; font-size:12px; white-space:nowrap; }
+  .save-err { display:none; width:100%; padding:8px 10px; border-radius:6px; background:#fee2e2; border:1px solid #fecaca; color:#b91c1c; font-size:12px; font-weight:600; }
+  .save-err.show { display:block; }
+  .save-err .err-acts { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:6px; }
+  .save-err .err-acts button { border:none; border-radius:5px; padding:4px 8px; background:#b91c1c; color:#fff; font:inherit; font-size:11px; font-weight:700; cursor:pointer; }
+  .save-err .err-acts a { color:#991b1b; font-size:11px; text-decoration:underline; }
+  .btn:disabled { opacity:.6; cursor:wait; }
   fieldset { border:1px solid var(--line); border-radius:8px; padding:12px; margin:0 0 14px; }
   legend { font-size:12px; font-weight:700; text-transform:uppercase; color:var(--muted); padding:0 6px; }
   textarea { resize:vertical; min-height:54px; }
@@ -77,6 +89,10 @@
       <h1 id="modeTitle">Invoice Baru</h1>
       <span class="dirty" id="dirty">● Belum disimpan</span>
     </div>
+    <div class="draft-bar" id="draftBar">
+      <span id="draftMsg">Draft lokal dipulihkan (belum disimpan ke server).</span>
+      <button type="button" id="discardDraft">Buang draft</button>
+    </div>
 
     <label style="margin-top:0">Penerbit invoice</label>
     <div class="issuer-switch" id="issuerSwitch">
@@ -139,6 +155,7 @@
     </fieldset>
 
     <div class="actions">
+      <div class="save-err" id="saveErr" role="alert"></div>
       <button class="btn btn-primary" id="saveBtn" type="button">💾 Simpan</button>
       <button class="btn btn-ghost" id="exportPdf" type="button">⬇ Simpan & PDF</button>
       <button class="btn btn-light" id="dupBtn" type="button">Duplikat</button>
@@ -202,9 +219,79 @@ const params = new URLSearchParams(location.search);
 let invoiceId = params.get('id') ? Number(params.get('id')) : null;
 let state = DEFAULTS(ISSUERS[params.get('issuer')] ? params.get('issuer') : 'sumopod');
 let dirty = false;
+let saving = false;
+let invNoTouched = false;
+let serverSnapshot = null;
+
+const draftKey = (id = invoiceId, iss = state.issuer) => (id ? `inv_draft_id_${id}` : `inv_draft_new_${iss}`);
+function writeDraft() {
+  try { localStorage.setItem(draftKey(), JSON.stringify(state)); } catch {}
+}
+function clearDraft(id = invoiceId, iss = state.issuer) {
+  try { localStorage.removeItem(draftKey(id, iss)); } catch {}
+  $('draftBar').classList.remove('show');
+}
+function readDraft(id = invoiceId, iss = state.issuer) {
+  try {
+    const raw = localStorage.getItem(draftKey(id, iss));
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+function showSaveError(msg, extra = null) {
+  const box = $('saveErr');
+  if (!msg) {
+    box.innerHTML = '';
+    box.classList.remove('show');
+    return;
+  }
+  let html = `<div>Gagal menyimpan: ${esc(msg)}</div>`;
+  if (extra && (extra.nextInvoiceNo || extra.existingId)) {
+    html += `<div class="err-acts">`;
+    if (extra.nextInvoiceNo) {
+      html += `<button type="button" id="useNextNoBtn" data-next="${esc(extra.nextInvoiceNo)}">Pakai ${esc(extra.nextInvoiceNo)} &amp; Simpan</button>`;
+    }
+    if (extra.existingId) {
+      html += `<a href="/editor.html?id=${encodeURIComponent(extra.existingId)}" target="_blank">Lihat invoice yang ada</a>`;
+    }
+    html += `</div>`;
+  }
+  box.innerHTML = html;
+  box.classList.add('show');
+  const nextBtn = $('useNextNoBtn');
+  if (nextBtn) {
+    nextBtn.onclick = () => {
+      state.invNo = nextBtn.dataset.next;
+      invNoTouched = true;
+      $('invNo').value = state.invNo;
+      renderPreview();
+      save();
+    };
+  }
+}
 
 const fmt = (n) => rupiah(n, state.currency);
-const setDirty = (v) => { dirty = v; $('dirty').classList.toggle('show', v); };
+const setDirty = (v, statusText) => {
+  dirty = v;
+  const el = $('dirty');
+  el.classList.remove('saved', 'error');
+  if (statusText === 'error') {
+    el.textContent = '✕ Gagal menyimpan';
+    el.classList.add('show', 'error');
+    writeDraft();
+  } else if (v) {
+    el.textContent = '● Belum disimpan';
+    el.classList.add('show');
+    showSaveError('');
+    writeDraft();
+  } else if (invoiceId) {
+    el.textContent = '✓ Tersimpan';
+    el.classList.add('show', 'saved');
+    showSaveError('');
+  } else {
+    el.classList.remove('show');
+    showSaveError('');
+  }
+};
 window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 function renderItemsEditor() {
@@ -259,20 +346,65 @@ function renderPreview() {
 function loadForm() { FIELDS.forEach((f) => ($(f).value = state[f] ?? '')); renderItemsEditor(); renderPreview(); }
 
 async function save() {
+  if (saving) return false;
+  if (!String(state.invNo || '').trim()) {
+    const msg = 'Nomor invoice wajib diisi.';
+    showSaveError(msg);
+    setDirty(true, 'error');
+    toast(msg, true);
+    $('invNo').focus();
+    return false;
+  }
+  saving = true;
+  const prevBtn = $('saveBtn').textContent;
+  $('saveBtn').disabled = true;
+  $('exportPdf').disabled = true;
+  $('saveBtn').textContent = '⏳ Menyimpan...';
+  showSaveError('');
+  const prevDraftId = invoiceId;
+  const prevDraftIssuer = state.issuer;
   try {
-    if (invoiceId) await api(`/api/invoices/${invoiceId}`, { method: 'PUT', body: state });
-    else {
+    if (invoiceId) {
+      await api(`/api/invoices/${invoiceId}`, { method: 'PUT', body: state });
+    } else {
       const r = await api('/api/invoices', { method: 'POST', body: state });
-      invoiceId = r.id;
+      if (!r || !r.id) throw new Error('Server tidak mengembalikan ID invoice.');
+      invoiceId = Number(r.id);
       history.replaceState(null, '', `/editor.html?id=${invoiceId}`);
     }
-    setDirty(false); renderPreview(); toast('Invoice tersimpan');
+    serverSnapshot = structuredClone(state);
+    clearDraft(prevDraftId, prevDraftIssuer);
+    clearDraft(invoiceId, state.issuer);
+    setDirty(false);
+    renderPreview();
+    toast('Invoice tersimpan');
     return true;
-  } catch (e) { toast(e.message, true); return false; }
+  } catch (e) {
+    const msg = e && e.message ? e.message : 'Gagal menghubungi server.';
+    showSaveError(msg, e && e.status === 409 ? e.data : null);
+    setDirty(true, 'error');
+    toast(msg, true);
+    if (e && e.status === 409) $('invNo').focus();
+    return false;
+  } finally {
+    saving = false;
+    $('saveBtn').disabled = false;
+    $('exportPdf').disabled = false;
+    $('saveBtn').textContent = prevBtn;
+  }
 }
 
 // Events
-FIELDS.forEach((f) => $(f).addEventListener('input', (e) => { state[f] = e.target.value; setDirty(true); renderPreview(); }));
+const onFieldChange = (f) => (e) => {
+  if (f === 'invNo') invNoTouched = true;
+  state[f] = e.target.value;
+  setDirty(true);
+  renderPreview();
+};
+FIELDS.forEach((f) => {
+  $(f).addEventListener('input', onFieldChange(f));
+  $(f).addEventListener('change', onFieldChange(f));
+});
 $('items').addEventListener('input', (e) => {
   const { i, k } = e.target.dataset; if (i === undefined) return;
   state.items[i][k] = (k === 'qty' || k === 'price') ? parseFloat(e.target.value) || 0 : e.target.value;
@@ -288,19 +420,45 @@ const nextNumber = async (issuer) => (await api('/api/invoices/next-number?issue
 $('issuerSwitch').addEventListener('click', async (e) => {
   const btn = e.target.closest('button'); if (!btn || btn.dataset.iss === state.issuer) return;
   if ((dirty || invoiceId) && !confirm('Ganti penerbit? Data From, To, item & catatan akan diganti dengan default penerbit tersebut.')) return;
+  const prevIssuer = state.issuer;
   const keep = { invNo: state.invNo, status: state.status, invDate: state.invDate, dueDate: state.dueDate, tz: state.tz, currency: state.currency };
   state = { ...DEFAULTS(btn.dataset.iss), ...keep };
-  if (!invoiceId) state.invNo = await nextNumber(state.issuer);
+  if (!invoiceId) {
+    clearDraft(null, prevIssuer);
+    history.replaceState(null, '', `/editor.html?issuer=${state.issuer}`);
+    invNoTouched = false;
+    try { state.invNo = await nextNumber(state.issuer); } catch (ex) { toast(ex.message, true); }
+  }
   loadForm(); setDirty(!!invoiceId);
 });
+
+$('discardDraft').onclick = async () => {
+  clearDraft();
+  if (invoiceId && serverSnapshot) {
+    state = structuredClone(serverSnapshot);
+    loadForm();
+    setDirty(false);
+    toast('Perubahan lokal dibuang');
+  } else {
+    state = DEFAULTS(state.issuer);
+    invNoTouched = false;
+    try { state.invNo = await nextNumber(state.issuer); } catch (ex) { toast(ex.message, true); }
+    loadForm();
+    setDirty(false);
+    toast('Draft dibuang');
+  }
+};
 
 $('saveBtn').onclick = save;
 $('exportPdf').onclick = async () => { if (await save()) window.print(); };
 $('dupBtn').onclick = async () => {
-  const invoiceNo = await nextNumber(state.issuer);
-  invoiceId = null; history.replaceState(null, '', '/editor.html');
-  state = { ...structuredClone(state), invNo: invoiceNo, invDate: today(), dueDate: addDays(today(), 7) };
-  loadForm(); setDirty(true); toast('Diduplikat – klik Simpan untuk menyimpan');
+  try {
+    const invoiceNo = await nextNumber(state.issuer);
+    invoiceId = null; serverSnapshot = null; invNoTouched = false;
+    history.replaceState(null, '', `/editor.html?issuer=${state.issuer}`);
+    state = { ...structuredClone(state), invNo: invoiceNo, invDate: today(), dueDate: addDays(today(), 7) };
+    loadForm(); setDirty(true); toast('Diduplikat – klik Simpan untuk menyimpan');
+  } catch (ex) { toast(ex.message, true); showSaveError(ex.message); }
 };
 
 // Init
@@ -308,13 +466,45 @@ $('dupBtn').onclick = async () => {
   try {
     if (invoiceId) {
       const r = await api(`/api/invoices/${invoiceId}`);
-      state = { ...DEFAULTS(ISSUERS[r.data.issuer] ? r.data.issuer : 'sumopod'), ...r.data };
+      const base = { ...DEFAULTS(ISSUERS[r.data.issuer] ? r.data.issuer : 'sumopod'), ...r.data };
+      serverSnapshot = structuredClone(base);
+      const draft = readDraft(invoiceId);
+      if (draft) {
+        state = { ...base, ...draft };
+        $('draftMsg').textContent = 'Perubahan lokal belum tersimpan dipulihkan.';
+        $('draftBar').classList.add('show');
+        loadForm();
+        setDirty(true);
+      } else {
+        state = base;
+        loadForm();
+        setDirty(false);
+      }
     } else {
-      state.invNo = await nextNumber(state.issuer);
+      const draft = readDraft(null, state.issuer);
+      if (draft) {
+        state = { ...DEFAULTS(ISSUERS[draft.issuer] ? draft.issuer : state.issuer), ...draft };
+        $('draftMsg').textContent = 'Draft lokal dipulihkan (klik Simpan untuk menyimpan ke server).';
+        $('draftBar').classList.add('show');
+        loadForm();
+        setDirty(true);
+        if (!String(state.invNo || '').trim()) {
+          state.invNo = await nextNumber(state.issuer);
+          if (!invNoTouched) loadForm();
+        }
+      } else {
+        loadForm();
+        const no = await nextNumber(state.issuer);
+        if (!invNoTouched) {
+          state.invNo = no;
+          $('invNo').value = no;
+          renderPreview();
+          if (dirty) writeDraft();
+        }
+      }
     }
-    loadForm();
     if (params.get('print') === '1') setTimeout(() => window.print(), 300);
-  } catch (e) { toast(e.message, true); loadForm(); }
+  } catch (e) { toast(e.message, true); showSaveError(e.message); loadForm(); }
 })();
 </script>
 </body>

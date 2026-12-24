@@ -82,6 +82,11 @@ function recordFail(ip) {
   else a.count++;
 }
 
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
 // ---------- Public routes ----------
 app.post('/api/login', (req, res) => {
   const ip = req.ip;
@@ -163,14 +168,28 @@ const rowFrom = (d) => [
   d.toName || null, computeTotal(d), JSON.stringify(d),
 ];
 
-app.get('/api/invoices/next-number', (req, res) => {
+function getNextInvoiceNo(issuer) {
   const now = new Date();
   const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const prefix = `${ISSUERS[req.query.issuer] || 'INV'}-${ym}-`;
-  const last = db.prepare(`SELECT invoice_no FROM invoices WHERE invoice_no LIKE ? ORDER BY invoice_no DESC LIMIT 1`)
-    .get(prefix + '%');
-  const n = last ? (parseInt(last.invoice_no.slice(prefix.length), 10) || 0) + 1 : 1;
-  res.json({ invoiceNo: prefix + String(n).padStart(4, '0') });
+  const prefix = `${ISSUERS[issuer] || 'INV'}-${ym}-`;
+  const existing = db.prepare(`SELECT invoice_no FROM invoices WHERE invoice_no LIKE ?`).all(prefix + '%');
+  const used = new Set(existing.map((r) => r.invoice_no));
+  let max = 0;
+  for (const r of existing) {
+    const suffix = r.invoice_no.slice(prefix.length);
+    if (/^\d+$/.test(suffix)) max = Math.max(max, parseInt(suffix, 10));
+  }
+  let n = max + 1;
+  let candidate = prefix + String(n).padStart(4, '0');
+  while (used.has(candidate)) {
+    n++;
+    candidate = prefix + String(n).padStart(4, '0');
+  }
+  return candidate;
+}
+
+app.get('/api/invoices/next-number', (req, res) => {
+  res.json({ invoiceNo: getNextInvoiceNo(req.query.issuer) });
 });
 
 app.get('/api/invoices', (req, res) => {
@@ -195,8 +214,27 @@ app.get('/api/invoices/:id', (req, res) => {
   res.json({ id: row.id, data: { issuer: row.issuer, ...JSON.parse(row.data) }, created_at: row.created_at, updated_at: row.updated_at });
 });
 
-function handleUnique(e, res) {
-  if (String(e.message).includes('UNIQUE')) return res.status(409).json({ error: 'Nomor invoice sudah dipakai.' });
+function handleDbError(e, res, d) {
+  const msg = String(e && e.message || e);
+  if (msg.includes('UNIQUE')) {
+    const invNo = String(d && d.invNo || '').trim();
+    const existing = invNo ? db.prepare('SELECT id FROM invoices WHERE invoice_no = ?').get(invNo) : null;
+    const nextInvoiceNo = getNextInvoiceNo(d && d.issuer);
+    return res.status(409).json({
+      error: `Nomor invoice "${invNo}" sudah dipakai.`,
+      code: 'DUPLICATE_INVOICE_NO',
+      existingId: existing ? existing.id : null,
+      nextInvoiceNo,
+    });
+  }
+  if (msg.includes('READONLY')) {
+    console.error('SQLite read-only error:', e);
+    return res.status(500).json({ error: 'Database read-only (tidak bisa menulis ke folder data).' });
+  }
+  if (msg.includes('BUSY') || msg.includes('LOCKED')) {
+    console.error('SQLite busy/locked error:', e);
+    return res.status(503).json({ error: 'Database sedang sibuk, silakan coba simpan lagi.' });
+  }
   throw e;
 }
 
@@ -207,7 +245,7 @@ app.post('/api/invoices', (req, res) => {
     const r = db.prepare(`INSERT INTO invoices (issuer, invoice_no, invoice_date, due_date, status, to_name, total, data, created_by)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(...rowFrom(d), req.user.id);
     res.status(201).json({ id: Number(r.lastInsertRowid) });
-  } catch (e) { handleUnique(e, res); }
+  } catch (e) { handleDbError(e, res, d); }
 });
 
 app.put('/api/invoices/:id', (req, res) => {
@@ -218,7 +256,7 @@ app.put('/api/invoices/:id', (req, res) => {
       updated_at=CURRENT_TIMESTAMP WHERE id=?`).run(...rowFrom(d), req.params.id);
     if (!r.changes) return res.status(404).json({ error: 'Invoice tidak ditemukan.' });
     res.json({ id: Number(req.params.id) });
-  } catch (e) { handleUnique(e, res); }
+  } catch (e) { handleDbError(e, res, d); }
 });
 
 app.delete('/api/invoices/:id', (req, res) => {
