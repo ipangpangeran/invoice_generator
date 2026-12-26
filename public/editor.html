@@ -97,7 +97,7 @@
     <label style="margin-top:0">Penerbit invoice</label>
     <div class="issuer-switch" id="issuerSwitch">
       <button type="button" data-iss="sumopod"><img src="/logo-sumopod.png" alt=""></button>
-      <button type="button" data-iss="ipang"><img src="/logo-ip.png" alt=""> ipangpangeran</button>
+      <button type="button" data-iss="ipang"><img src="/logo-ip.png" alt=""> Tanaya Tech</button>
     </div>
 
     <fieldset>
@@ -142,10 +142,7 @@
         <div><label>Label Pajak</label><input id="taxLabel"></div>
         <div><label>Pajak (%)</label><input type="number" step="0.01" id="taxRate"></div>
       </div>
-      <div class="row">
-        <div><label>Diskon / Kredit (nominal)</label><input type="number" id="discount"></div>
-        <div><label>Payment Reference</label><input id="payRef"></div>
-      </div>
+      <label>Diskon / Kredit (nominal)</label><input type="number" id="discount">
     </fieldset>
 
     <fieldset>
@@ -194,7 +191,6 @@
 
       <div class="inv-foot">
         <div id="pvFooter"></div>
-        <div>Payment Reference: <span id="pvRef"></span></div>
       </div>
     </div>
   </main>
@@ -214,7 +210,7 @@ const DEFAULTS = (issuer = 'sumopod') => ({
 });
 
 const $ = (id) => document.getElementById(id);
-const FIELDS = ['invNo','status','invDate','dueDate','tz','currency','fromName','fromInfo','toName','toInfo','taxLabel','taxRate','discount','payRef','notes','footer'];
+const FIELDS = ['invNo','status','invDate','dueDate','tz','currency','fromName','fromInfo','toName','toInfo','taxLabel','taxRate','discount','notes','footer'];
 const params = new URLSearchParams(location.search);
 let invoiceId = params.get('id') ? Number(params.get('id')) : null;
 let state = DEFAULTS(ISSUERS[params.get('issuer')] ? params.get('issuer') : 'sumopod');
@@ -338,7 +334,6 @@ function renderPreview() {
   $('pvNotes').style.display = String(state.notes || '').trim() ? 'block' : 'none';
   $('pvNotes').textContent = state.notes;
   $('pvFooter').textContent = state.footer;
-  $('pvRef').textContent = state.payRef || 'N/A';
   state.items.forEach((it, i) => { const a = $('amt' + i); if (a) a.value = fmt(it.qty * it.price); });
   document.title = `Invoice ${state.invNo}`; // default PDF filename
 }

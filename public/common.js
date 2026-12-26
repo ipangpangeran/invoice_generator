@@ -43,25 +43,23 @@ const ISSUERS = {
       toName: 'ipangpangeran',
       toInfo: 'Ilman Pangeran\nilman.pangeran26@gmail.com\nPermata Bogor Residence, Cilebut\nKabupaten Bogor, Jawa Barat 16710\nIndonesia',
       items: [{ desc: 'Cloud Server VPS - 2 vCPU / 4 GB RAM / 80 GB SSD', sub: 'Periode: 1 bulan · Region: Jakarta', qty: 1, price: 125000 }],
-      taxLabel: 'PPN', taxRate: 0, payRef: 'N/A', notes: '',
+      taxLabel: 'PPN', taxRate: 0, notes: '',
       footer: 'Thank you for using SumoPod!',
     },
   },
   ipang: {
-    label: 'ipangpangeran.com',
-    logoHtml: `<div style="display:flex;align-items:center;gap:10px"><img src="/logo-ip.png" alt="ipangpangeran" style="height:52px">
-      <div style="line-height:1.15"><div style="font-size:20px;font-weight:800;color:#0f172a">ipang<span style="color:#0ea5c6">pangeran</span></div>
-      <div style="font-size:11px;color:#6b7280;letter-spacing:.5px">ipangpangeran.com</div></div></div>`,
+    label: 'Tanaya Tech',
+    logoHtml: `<div style="display:flex;align-items:center;gap:10px"><img src="/logo-ip.png" alt="Tanaya Tech" style="height:52px"><div style="font-size:20px;font-weight:800;color:#0f172a;line-height:1.15">Tanaya <span style="color:#0ea5c6">Tech</span></div></div>`,
     accent: '#0ea5c6',
     defaults: {
-      fromName: 'ipangpangeran.com',
+      fromName: 'Tanaya Tech',
       fromInfo: 'Ilman Pangeran\nmail@ipangpangeran.com\nPermata Bogor Residence, Cilebut\nKabupaten Bogor, Jawa Barat 16710\nIndonesia',
       toName: '',
       toInfo: '',
       items: [{ desc: '', sub: '', qty: 1, price: 0 }],
-      taxLabel: 'PPN', taxRate: 0, payRef: 'N/A', status: 'UNPAID',
+      taxLabel: 'PPN', taxRate: 0, status: 'UNPAID',
       notes: 'Pembayaran via transfer bank:\nBank: -\nNo. Rekening: -\nAtas Nama: Ilman Pangeran',
-      footer: 'Terima kasih atas kepercayaan Anda! — ipangpangeran.com',
+      footer: 'Terima kasih atas kepercayaan Anda! — Tanaya Tech',
     },
   },
 };
@@ -74,7 +72,7 @@ function renderNav(active) {
     <nav>
       <a href="/" class="${active === 'history' ? 'active' : ''}">Riwayat</a>
       <a href="/editor.html?issuer=sumopod" class="${active === 'editor:sumopod' ? 'active' : ''}">+ SumoPod</a>
-      <a href="/editor.html?issuer=ipang" class="${active === 'editor:ipang' ? 'active' : ''}">+ ipangpangeran</a>
+      <a href="/editor.html?issuer=ipang" class="${active === 'editor:ipang' ? 'active' : ''}">+ Tanaya Tech</a>
       <button id="navPass" type="button">Ganti Password</button>
       <button id="navLogout" type="button">Logout</button>
       <span class="user" id="navUser"></span>
